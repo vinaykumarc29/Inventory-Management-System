@@ -1,8 +1,19 @@
+import cors from "cors";
 import express from "express";
+import { env } from "./config/env";
 import { query } from "./lib/db";
+import { errorHandler } from "./middlewares/errorHandler";
+import apiV1Routes from "./routes/index";
+import { AppError } from "./utils/appError";
 
 const app = express();
 
+app.use(
+  cors({
+    origin: env.corsOrigin,
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 app.get("/health", async (_req, res) => {
@@ -15,5 +26,12 @@ app.get("/health", async (_req, res) => {
   }
 });
 
-export default app;
+app.use("/api/v1", apiV1Routes);
 
+app.use((_req, _res, next) => {
+  next(new AppError(404, "NOT_FOUND", "Route not found"));
+});
+
+app.use(errorHandler);
+
+export default app;
