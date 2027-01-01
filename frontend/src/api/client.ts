@@ -1,7 +1,7 @@
+import axios, { AxiosError } from 'axios';
 import type {
   ApiErrorDetail,
   ApiErrorResponse,
-  ApiSuccessResponse,
 } from '../types/auth.types';
 
 const API_BASE_URL =
@@ -25,46 +25,35 @@ export class ApiClientError extends Error {
   }
 }
 
-export async function apiRequest<T>(
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<ApiSuccessResponse<T>> {
-  const { headers, ...rest } = options;
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
 
-  const requestHeaders = new Headers(headers);
-  if (!requestHeaders.has('Content-Type') && rest.body) {
-    requestHeaders.set('Content-Type', 'application/json');
-  }
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError<ApiErrorResponse>) => {
+    if (!error.response) {
+      return Promise.reject(
+        new ApiClientError(
+          0,
+          'NETWORK_ERROR',
+          'Unable to reach the server. Please check that the backend is running.'
+        )
+      );
+    }
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...rest,
-      credentials: 'include',
-      headers: requestHeaders,
-    });
-  } catch {
-    throw new ApiClientError(
-      0,
-      'NETWORK_ERROR',
-      'Unable to reach the server. Please check that the backend is running.'
+    const apiErr = error.response.data?.error;
+    return Promise.reject(
+      new ApiClientError(
+        error.response.status,
+        apiErr?.code || 'REQUEST_FAILED',
+        apiErr?.message || 'Request failed. Please try again.',
+        apiErr?.details
+      )
     );
   }
-
-  const json = (await response.json().catch(() => null)) as
-    | ApiSuccessResponse<T>
-    | ApiErrorResponse
-    | null;
-
-  if (!response.ok || !json || !json.success) {
-    const err = json && !json.success ? json.error : null;
-    throw new ApiClientError(
-      response.status,
-      err?.code || 'REQUEST_FAILED',
-      err?.message || 'Request failed. Please try again.',
-      err?.details
-    );
-  }
-
-  return json;
-}
+);

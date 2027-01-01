@@ -108,7 +108,7 @@ export function SignInPage() {
               </span>
               <div className="relative">
                 <span
-                  className="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="material-symbols-outlined text-[18px]! text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 >
                   mail
@@ -154,7 +154,7 @@ export function SignInPage() {
               </div>
               <div className="relative">
                 <span
-                  className="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="material-symbols-outlined text-[18px]! text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 >
                   lock

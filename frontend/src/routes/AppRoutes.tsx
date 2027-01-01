@@ -1,6 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ComingSoon } from '../components/common/ComingSoon';
+import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPortal } from '../pages/admin/AdminPortal';
+import { AllRetailersPage } from '../pages/admin/AllRetailersPage';
+import { PendingApprovalsPage } from '../pages/admin/PendingApprovalsPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { RegistrationStatusPage } from '../pages/auth/RegistrationStatusPage';
 import { SignInPage } from '../pages/auth/SignInPage';
@@ -31,36 +34,9 @@ export function AppRoutes() {
       {/* Admin Portal */}
       <Route element={<ProtectedRoute allowedRole="ADMIN" />}>
         <Route path="/admin" element={<AdminPortal />}>
-          <Route
-            index
-            element={
-              <ComingSoon
-                icon="dashboard"
-                title="Admin Dashboard"
-                description="Platform-wide retailer counts, approval queue summaries, and recent registrations will appear here."
-              />
-            }
-          />
-          <Route
-            path="retailers"
-            element={
-              <ComingSoon
-                icon="store"
-                title="All Retailers"
-                description="Search, filter, inspect, suspend, and reactivate registered retail businesses from this view."
-              />
-            }
-          />
-          <Route
-            path="approvals"
-            element={
-              <ComingSoon
-                icon="pending_actions"
-                title="Pending Approvals"
-                description="Review incoming retailer applications and approve or reject them with a reason."
-              />
-            }
-          />
+          <Route index element={<AdminDashboardPage />} />
+          <Route path="retailers" element={<AllRetailersPage />} />
+          <Route path="approvals" element={<PendingApprovalsPage />} />
           <Route
             path="settings"
             element={

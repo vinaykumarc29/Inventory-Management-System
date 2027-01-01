@@ -19,6 +19,7 @@ interface PortalLayoutProps {
   roleLabel: string;
   pageTitles: Record<string, string>;
   defaultTitle: string;
+  outletContext?: unknown;
 }
 
 function getInitials(name?: string | null): string {
@@ -38,11 +39,13 @@ export function PortalLayout({
   roleLabel,
   pageTitles,
   defaultTitle,
+  outletContext,
 }: PortalLayoutProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -69,35 +72,58 @@ export function PortalLayout({
     navigate('/login', { replace: true });
   };
 
-  const renderNavLinks = () => (
-    <nav className="p-gutter-sm flex flex-col gap-1" aria-label="Portal Navigation">
+  const handleNavSelect = () => {
+    setDesktopSidebarOpen(false);
+    setMobileMenuOpen(false);
+  };
+
+  const renderNavLinks = (collapsed = false) => (
+    <nav
+      className="p-gutter-sm flex flex-col gap-1"
+      aria-label="Portal Navigation"
+    >
       {navItems.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
           end={item.end}
+          title={collapsed ? item.label : undefined}
+          aria-label={collapsed ? item.label : undefined}
+          onClick={handleNavSelect}
           className={({ isActive }) =>
-            `flex items-center justify-between gap-gutter-sm px-3 py-2 rounded-lg text-[14px] font-semibold transition-colors duration-state-change ${
+            `relative flex items-center rounded-lg text-[14px] font-semibold transition-all duration-200 ease-out ${
+              collapsed
+                ? 'justify-center px-0 py-2.5'
+                : 'justify-between gap-gutter-sm px-3 py-2'
+            } ${
               isActive
                 ? 'bg-light-surface-variant text-light-primary'
                 : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface'
             }`
           }
         >
-          <span className="flex items-center gap-gutter-sm min-w-0">
+          <span
+            className={`flex items-center min-w-0 ${
+              collapsed ? 'justify-center' : 'gap-gutter-sm'
+            }`}
+          >
             <span
               className="material-symbols-outlined text-[20px] shrink-0"
               aria-hidden="true"
             >
               {item.icon}
             </span>
-            <span className="truncate">{item.label}</span>
+            {!collapsed && <span className="truncate">{item.label}</span>}
           </span>
-          {item.badge !== undefined && (
-            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-primary text-light-on-primary text-[12px] font-semibold tabular-nums">
-              {item.badge}
-            </span>
-          )}
+
+          {item.badge !== undefined &&
+            (collapsed ? (
+              <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-light-primary" />
+            ) : (
+              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-primary text-light-on-primary text-[12px] font-semibold tabular-nums shrink-0">
+                {item.badge}
+              </span>
+            ))}
         </NavLink>
       ))}
     </nav>
@@ -105,65 +131,130 @@ export function PortalLayout({
 
   return (
     <div className="bg-light-surface text-light-on-surface font-body min-h-screen flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-60 shrink-0 min-h-screen bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between">
+      {/* Desktop Collapsible Icon-Rail Sidebar */}
+      <aside
+        className={`hidden lg:flex shrink-0 min-h-screen bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between overflow-hidden transition-[width] duration-200 ease-out ${
+          desktopSidebarOpen ? 'w-60' : 'w-16'
+        }`}
+      >
         <div>
-          <div className="h-16 px-gutter-md border-b border-light-outline-variant flex items-center">
-            <BrandLogo
-              to={navItems[0]?.to ?? '/'}
-              subtitle={portalSubtitle}
-              icon={brandIcon}
-            />
+          <div
+            className={`h-16 border-b border-light-outline-variant flex items-center transition-all duration-200 ${
+              desktopSidebarOpen
+                ? 'px-gutter-md justify-start'
+                : 'px-0 justify-center'
+            }`}
+          >
+            {desktopSidebarOpen ? (
+              <BrandLogo
+                to={navItems[0]?.to ?? '/'}
+                subtitle={portalSubtitle}
+                icon={brandIcon}
+              />
+            ) : (
+              <NavLink
+                to={navItems[0]?.to ?? '/'}
+                title={`INVENTRO — ${portalSubtitle}`}
+                aria-label={`INVENTRO — ${portalSubtitle}`}
+                onClick={handleNavSelect}
+                className="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0"
+              >
+                <span
+                  className="material-symbols-outlined text-[20px]"
+                  aria-hidden="true"
+                >
+                  {brandIcon}
+                </span>
+              </NavLink>
+            )}
           </div>
-          {renderNavLinks()}
+
+          {renderNavLinks(!desktopSidebarOpen)}
+        </div>
+
+        {/* Bottom Sidebar Collapse / Expand Toggle */}
+        <div className="p-gutter-sm border-t border-light-outline-variant">
+          <button
+            type="button"
+            onClick={() => setDesktopSidebarOpen((prev) => !prev)}
+            title={desktopSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-label={
+              desktopSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'
+            }
+            aria-expanded={desktopSidebarOpen}
+            className={`w-full flex items-center rounded-lg text-[14px] font-semibold text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change cursor-pointer ${
+              desktopSidebarOpen
+                ? 'gap-gutter-sm px-3 py-2 justify-start'
+                : 'py-2.5 justify-center'
+            }`}
+          >
+            <span
+              className="material-symbols-outlined text-[20px] shrink-0"
+              aria-hidden="true"
+            >
+              {desktopSidebarOpen ? 'left_panel_close' : 'left_panel_open'}
+            </span>
+            {desktopSidebarOpen && (
+              <span className="truncate">Collapse Sidebar</span>
+            )}
+          </button>
         </div>
       </aside>
 
       {/* Mobile Drawer Overlay */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-black/35"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative z-50 w-64 max-w-[80vw] bg-light-surface-container-lowest border-r border-light-outline-variant flex flex-col justify-between">
-            <div>
-              <div className="h-16 px-gutter-md border-b border-light-outline-variant flex items-center justify-between">
-                <BrandLogo
-                  to={navItems[0]?.to ?? '/'}
-                  subtitle={portalSubtitle}
-                  icon={brandIcon}
-                />
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-label="Close navigation menu"
-                  className="p-1.5 rounded-lg text-light-on-surface-variant hover:bg-light-surface-container-low cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[20px]">
-                    close
-                  </span>
-                </button>
-              </div>
-              {renderNavLinks()}
-            </div>
-
-            <div className="p-gutter-sm border-t border-light-outline-variant">
+      <div
+        aria-hidden={!mobileMenuOpen}
+        className={`fixed inset-0 z-40 lg:hidden flex transition-opacity duration-200 ease-out ${
+          mobileMenuOpen
+            ? 'opacity-100 pointer-events-auto'
+            : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div
+          className="fixed inset-0 bg-black/35"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+        <aside
+          className={`relative z-50 w-64 max-w-[80vw] bg-light-surface-container-lowest border-r border-light-outline-variant flex flex-col justify-between transform transition-transform duration-200 ease-out ${
+            mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div>
+            <div className="h-16 px-gutter-md border-b border-light-outline-variant flex items-center justify-between">
+              <BrandLogo
+                to={navItems[0]?.to ?? '/'}
+                subtitle={portalSubtitle}
+                icon={brandIcon}
+              />
               <button
                 type="button"
-                onClick={handleLogout}
-                className="w-full flex items-center gap-gutter-sm px-3 py-2 rounded-lg text-[14px] font-semibold text-light-error hover:bg-light-error-container hover:text-light-on-error-container transition-colors duration-state-change cursor-pointer"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="p-1.5 rounded-lg text-light-on-surface-variant hover:bg-light-surface-container-low cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[20px]">
-                  logout
+                  close
                 </span>
-                <span>Logout</span>
               </button>
             </div>
-          </aside>
-        </div>
-      )}
+            {renderNavLinks(false)}
+          </div>
+
+          <div className="p-gutter-sm border-t border-light-outline-variant">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center gap-gutter-sm px-3 py-2 rounded-lg text-[14px] font-semibold text-light-error hover:bg-light-error-container hover:text-light-on-error-container transition-colors duration-state-change cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[20px]">
+                logout
+              </span>
+              <span>Logout</span>
+            </button>
+          </div>
+        </aside>
+      </div>
 
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -267,7 +358,7 @@ export function PortalLayout({
 
         {/* Page Content */}
         <main className="p-gutter-md lg:p-gutter-lg flex-1 max-w-[1400px] w-full">
-          <Outlet />
+          <Outlet context={outletContext} />
         </main>
       </div>
     </div>

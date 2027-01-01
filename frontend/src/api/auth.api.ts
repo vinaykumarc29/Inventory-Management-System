@@ -1,37 +1,36 @@
 import type {
+  ApiSuccessResponse,
   AuthSessionData,
   LoginPayload,
   RegisterPayload,
 } from '../types/auth.types';
-import { apiRequest } from './client';
+import { apiClient } from './client';
 
 export const authApi = {
   login: async (payload: LoginPayload) => {
-    const res = await apiRequest<AuthSessionData>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    return res.data;
+    const { data } = await apiClient.post<ApiSuccessResponse<AuthSessionData>>(
+      '/auth/login',
+      payload
+    );
+    return data.data;
   },
 
   register: async (payload: RegisterPayload) => {
-    const res = await apiRequest<AuthSessionData>('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    return res.data;
+    const { data } = await apiClient.post<ApiSuccessResponse<AuthSessionData>>(
+      '/auth/register',
+      payload
+    );
+    return data.data;
   },
 
   logout: async () => {
-    await apiRequest<null>('/auth/logout', {
-      method: 'POST',
-    });
+    await apiClient.post<ApiSuccessResponse<null>>('/auth/logout');
   },
 
   getMe: async () => {
-    const res = await apiRequest<AuthSessionData>('/auth/me', {
-      method: 'GET',
-    });
-    return res.data;
+    const { data } = await apiClient.get<ApiSuccessResponse<AuthSessionData>>(
+      '/auth/me'
+    );
+    return data.data;
   },
 };

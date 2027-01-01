@@ -33,6 +33,7 @@ export const validate =
     if (data.body !== undefined) {
       req.body = data.body;
     }
+    res.locals.validated = data;
 
     next();
   };
