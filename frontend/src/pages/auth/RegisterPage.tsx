@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../api/client';
 import { BrandLogo } from '../../components/common/BrandLogo';
-import { getDefaultRouteForUser } from '../../context/AuthContext';
+import { getDefaultRouteForUser } from '../../context/auth.context';
 import { useAuth } from '../../hooks/useAuth';
 import {
   extractFieldErrors,

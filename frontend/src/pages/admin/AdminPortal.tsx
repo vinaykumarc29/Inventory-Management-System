@@ -1,10 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { adminApi } from '../../api/admin.api';
+import { useMemo } from 'react';
+import { useAdminDashboard } from '../../hooks/useAdmin';
 import { PortalLayout, type PortalNavItem } from '../../layouts/PortalLayout';
-
-export interface AdminOutletContext {
-  refreshPendingCount: () => Promise<void>;
-}
 
 const ADMIN_PAGE_TITLES: Record<string, string> = {
   '/admin': 'Admin Dashboard',
@@ -14,20 +10,8 @@ const ADMIN_PAGE_TITLES: Record<string, string> = {
 };
 
 export function AdminPortal() {
-  const [pendingCount, setPendingCount] = useState<number>(0);
-
-  const refreshPendingCount = useCallback(async () => {
-    try {
-      const data = await adminApi.getDashboard();
-      setPendingCount(data.stats.pending);
-    } catch {
-      // Keep previous badge count on transient errors
-    }
-  }, []);
-
-  useEffect(() => {
-    void refreshPendingCount();
-  }, [refreshPendingCount]);
+  const { data } = useAdminDashboard();
+  const pendingCount = data?.stats.pending ?? 0;
 
   const navItems = useMemo<PortalNavItem[]>(
     () => [
@@ -43,11 +27,6 @@ export function AdminPortal() {
     [pendingCount]
   );
 
-  const outletContext = useMemo<AdminOutletContext>(
-    () => ({ refreshPendingCount }),
-    [refreshPendingCount]
-  );
-
   return (
     <PortalLayout
       portalSubtitle="Admin Portal"
@@ -57,7 +36,6 @@ export function AdminPortal() {
       roleLabel="Super Admin"
       pageTitles={ADMIN_PAGE_TITLES}
       defaultTitle="Admin Portal"
-      outletContext={outletContext}
     />
   );
 }

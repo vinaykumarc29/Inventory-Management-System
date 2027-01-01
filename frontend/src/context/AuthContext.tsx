@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useEffect,
   useMemo,
@@ -7,39 +6,14 @@ import {
   type ReactNode,
 } from 'react';
 import { authApi } from '../api/auth.api';
+import { queryClient } from '../lib/queryClient';
 import type {
   AuthOrganization,
-  AuthSessionData,
   AuthUser,
   LoginPayload,
   RegisterPayload,
 } from '../types/auth.types';
-
-export interface AuthContextValue {
-  user: AuthUser | null;
-  organization: AuthOrganization | null;
-  isLoading: boolean;
-  isAuthenticated: boolean;
-  login: (payload: LoginPayload) => Promise<AuthSessionData>;
-  register: (payload: RegisterPayload) => Promise<AuthSessionData>;
-  logout: () => Promise<void>;
-  refreshSession: () => Promise<void>;
-}
-
-export const AuthContext = createContext<AuthContextValue | null>(null);
-
-export const getDefaultRouteForUser = (
-  user: AuthUser,
-  organization: AuthOrganization | null
-): string => {
-  if (user.platformRole === 'ADMIN') {
-    return '/admin';
-  }
-  if (organization?.status === 'APPROVED') {
-    return '/retailer';
-  }
-  return '/registration-status';
-};
+import { AuthContext, type AuthContextValue } from './auth.context';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -62,8 +36,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshSession();
-  }, [refreshSession]);
+    let active = true;
+
+    authApi
+      .getMe()
+      .then((data) => {
+        if (!active) return;
+        setUser(data.user);
+        setOrganization(data.organization);
+      })
+      .catch(() => {
+        if (!active) return;
+        setUser(null);
+        setOrganization(null);
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const login = useCallback(async (payload: LoginPayload) => {
     const data = await authApi.login(payload);
@@ -83,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout();
     } finally {
+      queryClient.clear();
       setUser(null);
       setOrganization(null);
     }

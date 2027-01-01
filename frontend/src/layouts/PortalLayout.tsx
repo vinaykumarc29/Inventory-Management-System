@@ -19,7 +19,6 @@ interface PortalLayoutProps {
   roleLabel: string;
   pageTitles: Record<string, string>;
   defaultTitle: string;
-  outletContext?: unknown;
 }
 
 function getInitials(name?: string | null): string {
@@ -31,6 +30,9 @@ function getInitials(name?: string | null): string {
     .join('');
 }
 
+const SIDEBAR_TRANSITION =
+  'duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]';
+
 export function PortalLayout({
   portalSubtitle,
   brandIcon,
@@ -39,23 +41,19 @@ export function PortalLayout({
   roleLabel,
   pageTitles,
   defaultTitle,
-  outletContext,
 }: PortalLayoutProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [isSidebarHovered, setIsSidebarHovered] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const isDesktopExpanded = desktopSidebarOpen || isSidebarHovered;
   const pageTitle = pageTitles[location.pathname] || defaultTitle;
-
-  useEffect(() => {
-    setMobileMenuOpen(false);
-    setProfileMenuOpen(false);
-  }, [location.pathname]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -68,19 +66,36 @@ export function PortalLayout({
   }, []);
 
   const handleLogout = async () => {
+    setProfileMenuOpen(false);
+    setMobileMenuOpen(false);
     await logout();
     navigate('/login', { replace: true });
   };
 
   const handleNavSelect = () => {
     setDesktopSidebarOpen(false);
+    setIsSidebarHovered(false);
     setMobileMenuOpen(false);
   };
 
-  const renderNavLinks = (collapsed = false) => (
+  const handleToggleDesktopSidebar = () => {
+    if (isDesktopExpanded) {
+      setDesktopSidebarOpen(false);
+      setIsSidebarHovered(false);
+    } else {
+      setDesktopSidebarOpen(true);
+    }
+  };
+
+  const renderNavLinks = (collapsed = false, enableHoverExpand = false) => (
     <nav
-      className="p-gutter-sm flex flex-col gap-1"
+      className="p-2 flex flex-col gap-1"
       aria-label="Portal Navigation"
+      onMouseEnter={
+        enableHoverExpand && !desktopSidebarOpen
+          ? () => setIsSidebarHovered(true)
+          : undefined
+      }
     >
       {navItems.map((item) => (
         <NavLink
@@ -91,11 +106,7 @@ export function PortalLayout({
           aria-label={collapsed ? item.label : undefined}
           onClick={handleNavSelect}
           className={({ isActive }) =>
-            `relative flex items-center rounded-lg text-[14px] font-semibold transition-all duration-200 ease-out ${
-              collapsed
-                ? 'justify-center px-0 py-2.5'
-                : 'justify-between gap-gutter-sm px-3 py-2'
-            } ${
+            `relative flex items-center h-10 px-3 rounded-lg text-[14px] font-semibold transition-colors duration-150 ${
               isActive
                 ? 'bg-light-surface-variant text-light-primary'
                 : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface'
@@ -103,27 +114,40 @@ export function PortalLayout({
           }
         >
           <span
-            className={`flex items-center min-w-0 ${
-              collapsed ? 'justify-center' : 'gap-gutter-sm'
-            }`}
+            className="material-symbols-outlined text-[20px] shrink-0 w-6 text-center"
+            aria-hidden="true"
           >
-            <span
-              className="material-symbols-outlined text-[20px] shrink-0"
-              aria-hidden="true"
-            >
-              {item.icon}
-            </span>
-            {!collapsed && <span className="truncate">{item.label}</span>}
+            {item.icon}
           </span>
 
-          {item.badge !== undefined &&
-            (collapsed ? (
-              <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-light-primary" />
-            ) : (
-              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-primary text-light-on-primary text-[12px] font-semibold tabular-nums shrink-0">
+          <span
+            className={`truncate whitespace-nowrap overflow-hidden transition-all ${SIDEBAR_TRANSITION} ${
+              collapsed
+                ? 'max-w-0 opacity-0 ml-0'
+                : 'max-w-[150px] opacity-100 ml-2.5'
+            }`}
+          >
+            {item.label}
+          </span>
+
+          {item.badge !== undefined && (
+            <>
+              <span
+                className={`ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-primary text-light-on-primary text-[12px] font-semibold tabular-nums shrink-0 transition-all ${SIDEBAR_TRANSITION} ${
+                  collapsed
+                    ? 'opacity-0 scale-75 pointer-events-none'
+                    : 'opacity-100 scale-100'
+                }`}
+              >
                 {item.badge}
               </span>
-            ))}
+              <span
+                className={`absolute top-2 right-2.5 w-2 h-2 rounded-full bg-light-primary transition-opacity ${SIDEBAR_TRANSITION} ${
+                  collapsed ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                }`}
+              />
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -131,72 +155,78 @@ export function PortalLayout({
 
   return (
     <div className="bg-light-surface text-light-on-surface font-body min-h-screen flex">
-      {/* Desktop Collapsible Icon-Rail Sidebar */}
+      {/* Desktop Collapsible Icon-Rail Sidebar (smooth glide + hover expand) */}
       <aside
-        className={`hidden lg:flex shrink-0 min-h-screen bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between overflow-hidden transition-[width] duration-200 ease-out ${
-          desktopSidebarOpen ? 'w-60' : 'w-16'
+        onMouseLeave={() => setIsSidebarHovered(false)}
+        className={`hidden lg:flex shrink-0 min-h-screen bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between overflow-hidden transition-[width] ${SIDEBAR_TRANSITION} ${
+          isDesktopExpanded ? 'w-60' : 'w-16'
         }`}
       >
         <div>
-          <div
-            className={`h-16 border-b border-light-outline-variant flex items-center transition-all duration-200 ${
-              desktopSidebarOpen
-                ? 'px-gutter-md justify-start'
-                : 'px-0 justify-center'
-            }`}
-          >
-            {desktopSidebarOpen ? (
-              <BrandLogo
-                to={navItems[0]?.to ?? '/'}
-                subtitle={portalSubtitle}
-                icon={brandIcon}
-              />
-            ) : (
-              <NavLink
-                to={navItems[0]?.to ?? '/'}
-                title={`INVENTRO — ${portalSubtitle}`}
-                aria-label={`INVENTRO — ${portalSubtitle}`}
-                onClick={handleNavSelect}
-                className="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0"
-              >
+          {/* Fixed-anchor Brand Header so icon never jumps */}
+          <div className="h-16 px-4 border-b border-light-outline-variant flex items-center overflow-hidden">
+            <NavLink
+              to={navItems[0]?.to ?? '/'}
+              title={`INVENTRO — ${portalSubtitle}`}
+              aria-label={`INVENTRO — ${portalSubtitle}`}
+              onClick={handleNavSelect}
+              className="flex items-center min-w-0"
+            >
+              <span className="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
                 <span
                   className="material-symbols-outlined text-[20px]"
                   aria-hidden="true"
                 >
                   {brandIcon}
                 </span>
-              </NavLink>
-            )}
+              </span>
+              <span
+                className={`flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-all ${SIDEBAR_TRANSITION} ${
+                  isDesktopExpanded
+                    ? 'max-w-[160px] opacity-100 ml-2.5'
+                    : 'max-w-0 opacity-0 ml-0'
+                }`}
+              >
+                <span className="font-headline font-bold text-[16px] leading-tight text-light-on-surface tracking-tight">
+                  INVENTRO
+                </span>
+                <span className="font-body font-semibold text-[12px] leading-tight text-light-primary truncate">
+                  {portalSubtitle}
+                </span>
+              </span>
+            </NavLink>
           </div>
 
-          {renderNavLinks(!desktopSidebarOpen)}
+          {renderNavLinks(!isDesktopExpanded, true)}
         </div>
 
         {/* Bottom Sidebar Collapse / Expand Toggle */}
-        <div className="p-gutter-sm border-t border-light-outline-variant">
+        <div className="p-2 border-t border-light-outline-variant">
           <button
             type="button"
-            onClick={() => setDesktopSidebarOpen((prev) => !prev)}
-            title={desktopSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            onClick={handleToggleDesktopSidebar}
+            title={isDesktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
             aria-label={
-              desktopSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'
+              isDesktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'
             }
-            aria-expanded={desktopSidebarOpen}
-            className={`w-full flex items-center rounded-lg text-[14px] font-semibold text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change cursor-pointer ${
-              desktopSidebarOpen
-                ? 'gap-gutter-sm px-3 py-2 justify-start'
-                : 'py-2.5 justify-center'
-            }`}
+            aria-expanded={isDesktopExpanded}
+            className="w-full h-10 px-3 flex items-center rounded-lg text-[14px] font-semibold text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-150 cursor-pointer"
           >
             <span
-              className="material-symbols-outlined text-[20px] shrink-0"
+              className="material-symbols-outlined text-[20px] shrink-0 w-6 text-center"
               aria-hidden="true"
             >
-              {desktopSidebarOpen ? 'left_panel_close' : 'left_panel_open'}
+              {isDesktopExpanded ? 'left_panel_close' : 'left_panel_open'}
             </span>
-            {desktopSidebarOpen && (
-              <span className="truncate">Collapse Sidebar</span>
-            )}
+            <span
+              className={`truncate whitespace-nowrap overflow-hidden transition-all ${SIDEBAR_TRANSITION} ${
+                isDesktopExpanded
+                  ? 'max-w-[160px] opacity-100 ml-2.5'
+                  : 'max-w-0 opacity-0 ml-0'
+              }`}
+            >
+              Collapse Sidebar
+            </span>
           </button>
         </div>
       </aside>
@@ -204,7 +234,7 @@ export function PortalLayout({
       {/* Mobile Drawer Overlay */}
       <div
         aria-hidden={!mobileMenuOpen}
-        className={`fixed inset-0 z-40 lg:hidden flex transition-opacity duration-200 ease-out ${
+        className={`fixed inset-0 z-40 lg:hidden flex transition-opacity ${SIDEBAR_TRANSITION} ${
           mobileMenuOpen
             ? 'opacity-100 pointer-events-auto'
             : 'opacity-0 pointer-events-none'
@@ -216,7 +246,7 @@ export function PortalLayout({
           aria-hidden="true"
         />
         <aside
-          className={`relative z-50 w-64 max-w-[80vw] bg-light-surface-container-lowest border-r border-light-outline-variant flex flex-col justify-between transform transition-transform duration-200 ease-out ${
+          className={`relative z-50 w-64 max-w-[80vw] bg-light-surface-container-lowest border-r border-light-outline-variant flex flex-col justify-between transform transition-transform ${SIDEBAR_TRANSITION} ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -238,7 +268,7 @@ export function PortalLayout({
                 </span>
               </button>
             </div>
-            {renderNavLinks(false)}
+            {renderNavLinks(false, false)}
           </div>
 
           <div className="p-gutter-sm border-t border-light-outline-variant">
@@ -325,6 +355,7 @@ export function PortalLayout({
                   <NavLink
                     to={settingsPath}
                     role="menuitem"
+                    onClick={() => setProfileMenuOpen(false)}
                     className="flex items-center gap-gutter-sm px-3 py-2 text-[14px] text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change"
                   >
                     <span
@@ -358,7 +389,7 @@ export function PortalLayout({
 
         {/* Page Content */}
         <main className="p-gutter-md lg:p-gutter-lg flex-1 max-w-[1400px] w-full">
-          <Outlet context={outletContext} />
+          <Outlet />
         </main>
       </div>
     </div>

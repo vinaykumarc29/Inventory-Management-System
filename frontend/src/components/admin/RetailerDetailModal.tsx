@@ -1,15 +1,18 @@
 import type { RetailerDetail } from '../../types/admin.types';
-import { formatShortDate, formatShortId, StatusBadge } from './StatusBadge';
+import { formatShortDate, formatShortId } from '../../utils/formatters';
+import { StatusBadge } from './StatusBadge';
 
 interface RetailerDetailModalProps {
   retailer: RetailerDetail | null;
   isLoading: boolean;
+  error?: string | null;
   onClose: () => void;
 }
 
 export function RetailerDetailModal({
   retailer,
   isLoading,
+  error,
   onClose,
 }: RetailerDetailModalProps) {
   return (
@@ -47,7 +50,14 @@ export function RetailerDetailModal({
           </button>
         </div>
 
-        {isLoading || !retailer ? (
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-light-error/30 bg-light-error-container px-4 py-3 text-[13px] text-light-on-error-container"
+          >
+            {error}
+          </div>
+        ) : isLoading || !retailer ? (
           <div className="py-10 text-center text-[14px] text-light-on-surface-variant">
             Loading retailer details...
           </div>

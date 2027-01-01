@@ -1,114 +1,75 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
-import { adminApi } from '../../api/admin.api';
+import { useState } from 'react';
 import { ApiClientError } from '../../api/client';
 import { RejectModal } from '../../components/admin/RejectModal';
 import { RetailerDetailModal } from '../../components/admin/RetailerDetailModal';
+import { StatusBadge } from '../../components/admin/StatusBadge';
+import { formatShortDate } from '../../utils/formatters';
 import {
-  formatShortDate,
-  StatusBadge,
-} from '../../components/admin/StatusBadge';
-import type {
-  RetailerDetail,
-  RetailerListItem,
-} from '../../types/admin.types';
-import type { AdminOutletContext } from './AdminPortal';
+  useAdminOrganizationDetail,
+  useAdminOrganizations,
+  useApproveRetailer,
+  useRejectRetailer,
+} from '../../hooks/useAdmin';
+import type { RetailerListItem } from '../../types/admin.types';
 
 export function PendingApprovalsPage() {
-  const { refreshPendingCount } = useOutletContext<AdminOutletContext>();
+  const pendingQuery = useAdminOrganizations({
+    status: 'PENDING',
+    page: 1,
+    limit: 50,
+  });
 
-  const [items, setItems] = useState<RetailerListItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const approveMutation = useApproveRetailer();
+  const rejectMutation = useRejectRetailer();
+
+  const [actionError, setActionError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<RetailerListItem | null>(
     null
   );
-  const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [selectedDetail, setSelectedDetail] = useState<RetailerDetail | null>(
-    null
-  );
+  const [detailId, setDetailId] = useState<string | null>(null);
 
-  const loadPending = useCallback(async () => {
-    setError(null);
-    setIsLoading(true);
-    try {
-      const data = await adminApi.listOrganizations({
-        status: 'PENDING',
-        page: 1,
-        limit: 50,
-      });
-      setItems(data.items);
-    } catch (err) {
-      setError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Failed to load pending approvals.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadPending();
-  }, [loadPending]);
+  const detailQuery = useAdminOrganizationDetail(detailId);
 
   const handleApprove = async (item: RetailerListItem) => {
-    setBusyId(item.id);
-    setError(null);
+    setActionError(null);
     try {
-      await adminApi.approveOrganization(item.id);
-      await Promise.all([loadPending(), refreshPendingCount()]);
+      await approveMutation.mutateAsync(item.id);
     } catch (err) {
-      setError(
+      setActionError(
         err instanceof ApiClientError
           ? err.message
           : 'Failed to approve retailer.'
       );
-    } finally {
-      setBusyId(null);
     }
   };
 
   const handleReject = async (reason: string) => {
     if (!rejectTarget) return;
-    setBusyId(rejectTarget.id);
-    setError(null);
+    setActionError(null);
     try {
-      await adminApi.rejectOrganization(rejectTarget.id, reason);
+      await rejectMutation.mutateAsync({ id: rejectTarget.id, reason });
       setRejectTarget(null);
-      await Promise.all([loadPending(), refreshPendingCount()]);
     } catch (err) {
-      setError(
+      setActionError(
         err instanceof ApiClientError
           ? err.message
           : 'Failed to reject retailer.'
       );
-    } finally {
-      setBusyId(null);
     }
   };
 
-  const openDetails = async (id: string) => {
-    setDetailModalOpen(true);
-    setDetailLoading(true);
-    setSelectedDetail(null);
-    try {
-      const detail = await adminApi.getOrganizationById(id);
-      setSelectedDetail(detail);
-    } catch (err) {
-      setDetailModalOpen(false);
-      setError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Failed to load retailer details.'
-      );
-    } finally {
-      setDetailLoading(false);
-    }
-  };
+  const activeBusyId =
+    (approveMutation.isPending ? approveMutation.variables : null) ||
+    (rejectMutation.isPending ? rejectMutation.variables?.id : null);
+
+  const items = pendingQuery.data?.items ?? [];
+  const errorMessage =
+    actionError ||
+    (pendingQuery.error instanceof ApiClientError
+      ? pendingQuery.error.message
+      : pendingQuery.error
+        ? 'Failed to load pending approvals.'
+        : null);
 
   return (
     <div className="flex flex-col gap-gutter-lg">
@@ -119,16 +80,16 @@ export function PendingApprovalsPage() {
         </p>
       </div>
 
-      {error && (
+      {errorMessage && (
         <div
           role="alert"
           className="rounded-xl border border-light-error/30 bg-light-error-container px-4 py-3 text-[13px] text-light-on-error-container"
         >
-          {error}
+          {errorMessage}
         </div>
       )}
 
-      {isLoading ? (
+      {pendingQuery.isLoading ? (
         <div className="py-12 text-center text-[14px] text-light-on-surface-variant">
           Loading pending applications...
         </div>
@@ -151,7 +112,7 @@ export function PendingApprovalsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md items-stretch">
           {items.map((item) => {
             const location = [item.city, item.state].filter(Boolean).join(', ');
-            const isBusy = busyId === item.id;
+            const isBusy = activeBusyId === item.id;
 
             return (
               <article
@@ -200,7 +161,7 @@ export function PendingApprovalsPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void openDetails(item.id)}
+                    onClick={() => setDetailId(item.id)}
                     aria-label={`View details for ${item.name}`}
                     className="p-1.5 rounded-lg border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container-low cursor-pointer"
                   >
@@ -218,17 +179,24 @@ export function PendingApprovalsPage() {
       {rejectTarget && (
         <RejectModal
           businessName={rejectTarget.name}
-          isSubmitting={busyId === rejectTarget.id}
+          isSubmitting={rejectMutation.isPending}
           onConfirm={handleReject}
           onClose={() => setRejectTarget(null)}
         />
       )}
 
-      {detailModalOpen && (
+      {detailId && (
         <RetailerDetailModal
-          retailer={selectedDetail}
-          isLoading={detailLoading}
-          onClose={() => setDetailModalOpen(false)}
+          retailer={detailQuery.data ?? null}
+          isLoading={detailQuery.isLoading}
+          error={
+            detailQuery.error instanceof ApiClientError
+              ? detailQuery.error.message
+              : detailQuery.error
+                ? 'Failed to load retailer details.'
+                : null
+          }
+          onClose={() => setDetailId(null)}
         />
       )}
     </div>

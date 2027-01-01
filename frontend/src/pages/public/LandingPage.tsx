@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../../components/common/BrandLogo';
-import { getDefaultRouteForUser } from '../../context/AuthContext';
+import { getDefaultRouteForUser } from '../../context/auth.context';
 import { useAuth } from '../../hooks/useAuth';
 
 const FEATURES = [

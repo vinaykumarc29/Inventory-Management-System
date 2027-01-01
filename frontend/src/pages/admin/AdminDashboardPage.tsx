@@ -1,92 +1,62 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
-import { adminApi } from '../../api/admin.api';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiClientError } from '../../api/client';
 import { RejectModal } from '../../components/admin/RejectModal';
+import { StatusBadge } from '../../components/admin/StatusBadge';
+import { formatShortDate, formatShortId } from '../../utils/formatters';
 import {
-  formatShortDate,
-  formatShortId,
-  StatusBadge,
-} from '../../components/admin/StatusBadge';
-import type {
-  AdminDashboardData,
-  RetailerListItem,
-} from '../../types/admin.types';
-import type { AdminOutletContext } from './AdminPortal';
+  useAdminDashboard,
+  useAdminOrganizations,
+  useApproveRetailer,
+  useRejectRetailer,
+} from '../../hooks/useAdmin';
+import type { RetailerListItem } from '../../types/admin.types';
 
 export function AdminDashboardPage() {
-  const { refreshPendingCount } = useOutletContext<AdminOutletContext>();
+  const dashboardQuery = useAdminDashboard();
+  const pendingQuery = useAdminOrganizations({
+    status: 'PENDING',
+    page: 1,
+    limit: 3,
+  });
 
-  const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
-  const [pendingItems, setPendingItems] = useState<RetailerListItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const approveMutation = useApproveRetailer();
+  const rejectMutation = useRejectRetailer();
+
   const [rejectTarget, setRejectTarget] = useState<RetailerListItem | null>(
     null
   );
-
-  const loadData = useCallback(async () => {
-    setError(null);
-    try {
-      const [dashData, pendingData] = await Promise.all([
-        adminApi.getDashboard(),
-        adminApi.listOrganizations({ status: 'PENDING', page: 1, limit: 3 }),
-      ]);
-      setDashboard(dashData);
-      setPendingItems(pendingData.items);
-    } catch (err) {
-      setError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Failed to load admin dashboard.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleApprove = async (item: RetailerListItem) => {
-    setBusyId(item.id);
-    setError(null);
+    setActionError(null);
     try {
-      await adminApi.approveOrganization(item.id);
-      await Promise.all([loadData(), refreshPendingCount()]);
+      await approveMutation.mutateAsync(item.id);
     } catch (err) {
-      setError(
+      setActionError(
         err instanceof ApiClientError
           ? err.message
           : 'Failed to approve retailer.'
       );
-    } finally {
-      setBusyId(null);
     }
   };
 
   const handleReject = async (reason: string) => {
     if (!rejectTarget) return;
-    setBusyId(rejectTarget.id);
-    setError(null);
+    setActionError(null);
     try {
-      await adminApi.rejectOrganization(rejectTarget.id, reason);
+      await rejectMutation.mutateAsync({ id: rejectTarget.id, reason });
       setRejectTarget(null);
-      await Promise.all([loadData(), refreshPendingCount()]);
     } catch (err) {
-      setError(
+      setActionError(
         err instanceof ApiClientError
           ? err.message
           : 'Failed to reject retailer.'
       );
-    } finally {
-      setBusyId(null);
     }
   };
 
-  if (isLoading) {
+  if (dashboardQuery.isLoading || pendingQuery.isLoading) {
     return (
       <div className="py-12 text-center text-[14px] text-light-on-surface-variant">
         Loading admin dashboard...
@@ -94,13 +64,24 @@ export function AdminDashboardPage() {
     );
   }
 
-  const stats = dashboard?.stats ?? {
+  const queryError = dashboardQuery.error || pendingQuery.error;
+  const errorMessage =
+    actionError ||
+    (queryError instanceof ApiClientError
+      ? queryError.message
+      : queryError
+        ? 'Failed to load admin dashboard.'
+        : null);
+
+  const stats = dashboardQuery.data?.stats ?? {
     total: 0,
     approved: 0,
     pending: 0,
     rejected: 0,
     suspended: 0,
   };
+  const pendingItems = pendingQuery.data?.items ?? [];
+  const recentRegistrations = dashboardQuery.data?.recentRegistrations ?? [];
 
   const kpiCards = [
     {
@@ -140,17 +121,24 @@ export function AdminDashboardPage() {
     },
   ];
 
+  const activeBusyId =
+    (approveMutation.isPending ? approveMutation.variables : null) ||
+    (rejectMutation.isPending ? rejectMutation.variables?.id : null);
+
   return (
     <div className="flex flex-col gap-gutter-lg">
-      {error && (
+      {errorMessage && (
         <div
           role="alert"
           className="rounded-xl border border-light-error/30 bg-light-error-container px-4 py-3 text-[13px] text-light-on-error-container flex items-center justify-between gap-3"
         >
-          <span>{error}</span>
+          <span>{errorMessage}</span>
           <button
             type="button"
-            onClick={() => void loadData()}
+            onClick={() => {
+              void dashboardQuery.refetch();
+              void pendingQuery.refetch();
+            }}
             className="font-semibold underline cursor-pointer"
           >
             Retry
@@ -218,7 +206,7 @@ export function AdminDashboardPage() {
               const location = [item.city, item.state]
                 .filter(Boolean)
                 .join(', ');
-              const isBusy = busyId === item.id;
+              const isBusy = activeBusyId === item.id;
 
               return (
                 <article
@@ -306,7 +294,7 @@ export function AdminDashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-light-outline-variant">
-              {(dashboard?.recentRegistrations ?? []).length === 0 ? (
+              {recentRegistrations.length === 0 ? (
                 <tr>
                   <td
                     colSpan={5}
@@ -316,7 +304,7 @@ export function AdminDashboardPage() {
                   </td>
                 </tr>
               ) : (
-                dashboard?.recentRegistrations.map((row) => (
+                recentRegistrations.map((row) => (
                   <tr
                     key={row.id}
                     className="hover:bg-light-surface-container-low transition-colors duration-state-change"
@@ -347,7 +335,7 @@ export function AdminDashboardPage() {
       {rejectTarget && (
         <RejectModal
           businessName={rejectTarget.name}
-          isSubmitting={busyId === rejectTarget.id}
+          isSubmitting={rejectMutation.isPending}
           onConfirm={handleReject}
           onClose={() => setRejectTarget(null)}
         />

@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { getDefaultRouteForUser } from '../context/AuthContext';
+import { getDefaultRouteForUser } from '../context/auth.context';
 import { useAuth } from '../hooks/useAuth';
 
 function FullPageLoader() {

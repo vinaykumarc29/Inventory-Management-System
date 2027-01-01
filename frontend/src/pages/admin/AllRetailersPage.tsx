@@ -1,54 +1,34 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
-import { adminApi } from '../../api/admin.api';
+import { useEffect, useState } from 'react';
 import { ApiClientError } from '../../api/client';
 import { RejectModal } from '../../components/admin/RejectModal';
 import { RetailerDetailModal } from '../../components/admin/RetailerDetailModal';
+import { StatusBadge } from '../../components/admin/StatusBadge';
+import { formatShortDate, formatShortId } from '../../utils/formatters';
 import {
-  formatShortDate,
-  formatShortId,
-  StatusBadge,
-} from '../../components/admin/StatusBadge';
-import type {
-  DashboardStats,
-  PaginationMeta,
-  RetailerDetail,
-  RetailerListItem,
-} from '../../types/admin.types';
+  useAdminDashboard,
+  useAdminOrganizationDetail,
+  useAdminOrganizations,
+  useApproveRetailer,
+  useReactivateRetailer,
+  useRejectRetailer,
+  useSuspendRetailer,
+} from '../../hooks/useAdmin';
+import type { RetailerListItem } from '../../types/admin.types';
 import type { OrganizationStatus } from '../../types/auth.types';
-import type { AdminOutletContext } from './AdminPortal';
 
 type StatusFilter = 'ALL' | OrganizationStatus;
 
 export function AllRetailersPage() {
-  const { refreshPendingCount } = useOutletContext<AdminOutletContext>();
-
-  const [items, setItems] = useState<RetailerListItem[]>([]);
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [pagination, setPagination] = useState<PaginationMeta>({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 1,
-  });
-
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-
+  const [actionError, setActionError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<RetailerListItem | null>(
     null
   );
-  const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [selectedDetail, setSelectedDetail] = useState<RetailerDetail | null>(
-    null
-  );
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -58,72 +38,55 @@ export function AllRetailersPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const loadRetailers = useCallback(async () => {
-    setError(null);
-    setIsLoading(true);
-    try {
-      const [listData, dashData] = await Promise.all([
-        adminApi.listOrganizations({
-          status: statusFilter === 'ALL' ? undefined : statusFilter,
-          search: debouncedSearch || undefined,
-          page,
-          limit: 10,
-        }),
-        adminApi.getDashboard(),
-      ]);
-      setItems(listData.items);
-      setPagination(listData.pagination);
-      setStats(dashData.stats);
-    } catch (err) {
-      setError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Failed to load retailers.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [statusFilter, debouncedSearch, page]);
+  const listQuery = useAdminOrganizations({
+    status: statusFilter === 'ALL' ? undefined : statusFilter,
+    search: debouncedSearch || undefined,
+    page,
+    limit: 10,
+  });
+  const dashboardQuery = useAdminDashboard();
+  const detailQuery = useAdminOrganizationDetail(detailId);
 
-  useEffect(() => {
-    void loadRetailers();
-  }, [loadRetailers]);
+  const approveMutation = useApproveRetailer();
+  const rejectMutation = useRejectRetailer();
+  const suspendMutation = useSuspendRetailer();
+  const reactivateMutation = useReactivateRetailer();
 
-  const openDetails = async (id: string) => {
-    setDetailModalOpen(true);
-    setDetailLoading(true);
-    setSelectedDetail(null);
-    try {
-      const detail = await adminApi.getOrganizationById(id);
-      setSelectedDetail(detail);
-    } catch (err) {
-      setDetailModalOpen(false);
-      setError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Failed to load retailer details.'
-      );
-    } finally {
-      setDetailLoading(false);
-    }
-  };
-
-  const runAction = async (id: string, action: () => Promise<unknown>) => {
-    setBusyId(id);
-    setError(null);
+  const runAction = async (action: () => Promise<unknown>) => {
+    setActionError(null);
     try {
       await action();
-      await Promise.all([loadRetailers(), refreshPendingCount()]);
     } catch (err) {
-      setError(
+      setActionError(
         err instanceof ApiClientError
           ? err.message
           : 'Action failed. Please try again.'
       );
-    } finally {
-      setBusyId(null);
     }
   };
+
+  const activeBusyId =
+    (approveMutation.isPending ? approveMutation.variables : null) ||
+    (rejectMutation.isPending ? rejectMutation.variables?.id : null) ||
+    (suspendMutation.isPending ? suspendMutation.variables : null) ||
+    (reactivateMutation.isPending ? reactivateMutation.variables : null);
+
+  const stats = dashboardQuery.data?.stats;
+  const items = listQuery.data?.items ?? [];
+  const pagination = listQuery.data?.pagination ?? {
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 1,
+  };
+
+  const errorMessage =
+    actionError ||
+    (listQuery.error instanceof ApiClientError
+      ? listQuery.error.message
+      : listQuery.error
+        ? 'Failed to load retailers.'
+        : null);
 
   const filterTabs: Array<{
     key: StatusFilter;
@@ -139,12 +102,12 @@ export function AllRetailersPage() {
 
   return (
     <div className="flex flex-col gap-gutter-lg">
-      {error && (
+      {errorMessage && (
         <div
           role="alert"
           className="rounded-xl border border-light-error/30 bg-light-error-container px-4 py-3 text-[13px] text-light-on-error-container"
         >
-          {error}
+          {errorMessage}
         </div>
       )}
 
@@ -218,7 +181,7 @@ export function AllRetailersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-light-outline-variant">
-              {isLoading ? (
+              {listQuery.isLoading ? (
                 <tr>
                   <td
                     colSpan={6}
@@ -238,7 +201,7 @@ export function AllRetailersPage() {
                 </tr>
               ) : (
                 items.map((item) => {
-                  const isBusy = busyId === item.id;
+                  const isBusy = activeBusyId === item.id;
                   return (
                     <tr
                       key={item.id}
@@ -277,7 +240,7 @@ export function AllRetailersPage() {
                         <div className="inline-flex items-center gap-gutter-xs">
                           <button
                             type="button"
-                            onClick={() => void openDetails(item.id)}
+                            onClick={() => setDetailId(item.id)}
                             className="px-2.5 py-1 rounded-lg border border-light-outline-variant text-light-on-surface text-[12px] font-semibold hover:bg-light-surface-container-low cursor-pointer"
                           >
                             Details
@@ -289,8 +252,8 @@ export function AllRetailersPage() {
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() =>
-                                  void runAction(item.id, () =>
-                                    adminApi.approveOrganization(item.id)
+                                  void runAction(() =>
+                                    approveMutation.mutateAsync(item.id)
                                   )
                                 }
                                 className="px-2.5 py-1 rounded-lg bg-light-primary text-light-on-primary text-[12px] font-semibold hover:bg-light-primary-container disabled:opacity-60 cursor-pointer"
@@ -313,8 +276,8 @@ export function AllRetailersPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() =>
-                                void runAction(item.id, () =>
-                                  adminApi.suspendOrganization(item.id)
+                                void runAction(() =>
+                                  suspendMutation.mutateAsync(item.id)
                                 )
                               }
                               className="px-2.5 py-1 rounded-lg border border-light-outline-variant text-light-error text-[12px] font-semibold hover:bg-light-error-container disabled:opacity-60 cursor-pointer"
@@ -328,8 +291,8 @@ export function AllRetailersPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() =>
-                                void runAction(item.id, () =>
-                                  adminApi.reactivateOrganization(item.id)
+                                void runAction(() =>
+                                  reactivateMutation.mutateAsync(item.id)
                                 )
                               }
                               className="px-2.5 py-1 rounded-lg bg-light-primary text-light-on-primary text-[12px] font-semibold hover:bg-light-primary-container disabled:opacity-60 cursor-pointer"
@@ -377,22 +340,29 @@ export function AllRetailersPage() {
       {rejectTarget && (
         <RejectModal
           businessName={rejectTarget.name}
-          isSubmitting={busyId === rejectTarget.id}
+          isSubmitting={rejectMutation.isPending}
           onConfirm={async (reason) => {
-            await runAction(rejectTarget.id, () =>
-              adminApi.rejectOrganization(rejectTarget.id, reason)
-            );
-            setRejectTarget(null);
+            await runAction(async () => {
+              await rejectMutation.mutateAsync({ id: rejectTarget.id, reason });
+              setRejectTarget(null);
+            });
           }}
           onClose={() => setRejectTarget(null)}
         />
       )}
 
-      {detailModalOpen && (
+      {detailId && (
         <RetailerDetailModal
-          retailer={selectedDetail}
-          isLoading={detailLoading}
-          onClose={() => setDetailModalOpen(false)}
+          retailer={detailQuery.data ?? null}
+          isLoading={detailQuery.isLoading}
+          error={
+            detailQuery.error instanceof ApiClientError
+              ? detailQuery.error.message
+              : detailQuery.error
+                ? 'Failed to load retailer details.'
+                : null
+          }
+          onClose={() => setDetailId(null)}
         />
       )}
     </div>
