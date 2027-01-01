@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand & Semantic Colors (from Stitch DESIGN.md) */
+  --color-accent: #B45309;
+  --color-on-accent: #FFFFFF;
+  --color-success: #15803D;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #DCFCE7;
+  --color-on-success-container: #14532D;
+  --color-warning: #B45309;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FEF3C7;
+  --color-on-warning-container: #78350F;
+
+  --color-light-primary: #004331;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #0D5C46;
+  --color-light-on-primary-container: #FFFFFF;
+  --color-light-secondary: #4A6459;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #CCE9DB;
+  --color-light-on-secondary-container: #1C352C;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+
+  --color-light-surface: #F7FAF6;
+  --color-light-on-surface: #191C1A;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F2F4F1;
+  --color-light-surface-container: #ECEFEB;
+  --color-light-surface-container-high: #E6E9E5;
+  --color-light-surface-variant: #DBE5DE;
+  --color-light-on-surface-variant: #3F4944;
+  --color-light-outline: #6F7974;
+  --color-light-outline-variant: #BFC9C2;
+
+  /* Fonts */
+  --font-headline: "Mulish", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Spacing tokens */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+
+  /* Motion */
+  --transition-duration-state-change: 120ms;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+html {
+  scroll-behavior: smooth;
+}

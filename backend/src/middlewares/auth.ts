@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import { env } from "../config/env";
 import { AccessTokenPayload, verifyAccessToken } from "../utils/jwt";
 import { AppError } from "../utils/appError";
 
@@ -11,13 +12,15 @@ export const authenticate = (
   _res: Response,
   next: NextFunction
 ) => {
+  const cookieToken = req.cookies?.[env.cookieName] as string | undefined;
   const authHeader = req.headers.authorization;
+  const bearerToken =
+    authHeader && authHeader.startsWith("Bearer ")
+      ? authHeader.slice(7).trim()
+      : undefined;
 
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    throw new AppError(401, "UNAUTHORIZED", "Authentication token is required");
-  }
+  const token = cookieToken || bearerToken;
 
-  const token = authHeader.slice(7).trim();
   if (!token) {
     throw new AppError(401, "UNAUTHORIZED", "Authentication token is required");
   }
