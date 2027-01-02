@@ -8,6 +8,7 @@ import { RegisterPage } from '../pages/auth/RegisterPage';
 import { RegistrationStatusPage } from '../pages/auth/RegistrationStatusPage';
 import { SignInPage } from '../pages/auth/SignInPage';
 import { LandingPage } from '../pages/public/LandingPage';
+import { AvailableInventoryPage } from '../pages/retailer/AvailableInventoryPage';
 import { RetailerPortal } from '../pages/retailer/RetailerPortal';
 import { GuestRoute, ProtectedRoute } from './ProtectedRoute';
 
@@ -63,16 +64,7 @@ export function AppRoutes() {
               />
             }
           />
-          <Route
-            path="inventory"
-            element={
-              <ComingSoon
-                icon="inventory_2"
-                title="Available Inventory"
-                description="Manage products, categories, stock levels, restocks, adjustments, and bulk CSV imports."
-              />
-            }
-          />
+          <Route path="inventory" element={<AvailableInventoryPage />} />
           <Route
             path="sales"
             element={

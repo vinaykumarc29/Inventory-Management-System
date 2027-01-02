@@ -31,7 +31,7 @@ export function ProtectedRoute({ allowedRole }: ProtectedRouteProps) {
   const { user, organization, isLoading } = useAuth();
 
   if (isLoading) return <FullPageLoader />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/" replace />;
 
   if (allowedRole === 'ADMIN') {
     if (user.platformRole !== 'ADMIN') {

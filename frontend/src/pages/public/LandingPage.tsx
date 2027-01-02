@@ -217,7 +217,7 @@ export function LandingPage() {
                   Total Revenue (30d)
                 </p>
                 <p className="font-headline font-bold text-[24px] leading-8 text-light-on-surface tabular-nums mt-1">
-                  28,450.00
+                  ₹2,84,500.00
                 </p>
               </div>
               <div className="bg-light-surface-container-low rounded-xl p-gutter-md border border-light-outline-variant">
@@ -225,7 +225,7 @@ export function LandingPage() {
                   Gross Profit
                 </p>
                 <p className="font-headline font-bold text-[24px] leading-8 text-light-primary tabular-nums mt-1">
-                  9,820.40
+                  ₹98,204.00
                 </p>
               </div>
               <div className="bg-light-surface-container-low rounded-xl p-gutter-md border border-light-outline-variant">
@@ -233,7 +233,7 @@ export function LandingPage() {
                   Inventory Value
                 </p>
                 <p className="font-headline font-bold text-[24px] leading-8 text-light-on-surface tabular-nums mt-1">
-                  48,920.00
+                  ₹4,89,200.00
                 </p>
               </div>
               <div className="bg-light-surface-container-low rounded-xl p-gutter-md border border-light-outline-variant">

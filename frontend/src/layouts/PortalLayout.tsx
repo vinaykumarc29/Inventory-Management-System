@@ -69,7 +69,7 @@ export function PortalLayout({
     setProfileMenuOpen(false);
     setMobileMenuOpen(false);
     await logout();
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true });
   };
 
   const handleNavSelect = () => {
